@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Procesador de Actas Electorales 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --border: #e2e0d8;
+    --text: #1a1a18;
+    --muted: #6b6960;
+    --accent: #c41e3a;
+    --accent2: #1a4a8a;
+    --green: #2d6a2d;
+    --amber: #8a5a00;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Georgia', serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  header { background: var(--accent2); color: white; padding: 1.25rem 2rem; display: flex; align-items: center; gap: 1rem; border-bottom: 4px solid var(--accent); }
+  .logo { font-size: 11px; font-weight: bold; letter-spacing: 0.1em; opacity: 0.7; font-family: sans-serif; }
+  header h1 { font-size: 18px; font-weight: normal; }
+
+  .container { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+
+  .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 1.5rem; }
+  .drop-zone { border: 2px dashed var(--border); border-radius: 8px; padding: 2.5rem 1.5rem; text-align: center; background: var(--surface); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+  .drop-zone:hover, .drop-zone.drag-over { border-color: var(--accent2); background: #f0f4ff; }
+  .drop-zone .icon { font-size: 38px; margin-bottom: 0.75rem; }
+  .drop-zone h2 { font-size: 15px; font-weight: normal; margin-bottom: 4px; }
+  .drop-zone p { font-size: 12px; color: var(--muted); font-family: sans-serif; line-height: 1.6; }
+  .drop-zone .hint { margin-top: 10px; background: #eef2ff; border-radius: 4px; padding: 6px 10px; font-size: 11px; color: var(--accent2); font-family: sans-serif; }
+
+  .structure-box { background: var(--surface); border: 0.5px solid var(--border); border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; display: none; }
+  .structure-box h3 { font-size: 11px; color: var(--muted); font-family: sans-serif; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.75rem; }
+  .tree { font-family: monospace; font-size: 12px; line-height: 1.9; max-height: 180px; overflow-y: auto; }
+  .tree .t-com { color: var(--accent2); font-weight: bold; }
+  .tree .t-col { color: var(--green); }
+
+  .progress-section { display: none; background: var(--surface); border: 0.5px solid var(--border); border-radius: 8px; padding: 1.25rem; margin-bottom: 1.5rem; }
+  .progress-bar-wrap { background: var(--border); border-radius: 4px; height: 10px; overflow: hidden; margin: 8px 0; }
+  .progress-bar { height: 100%; background: var(--accent2); transition: width 0.15s; border-radius: 4px; }
+  .progress-label { font-size: 13px; font-family: sans-serif; }
+  .progress-sub { font-size: 11px; color: var(--muted); font-family: sans-serif; margin-top: 4px; }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 1.5rem; }
+  .stat-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: 8px; padding: 1rem; }
+  .stat-label { font-size: 11px; color: var(--muted); font-family: sans-serif; margin-bottom: 4px; }
+  .stat-val { font-size: 24px; font-weight: normal; }
+  .stat-sub { font-size: 11px; color: var(--muted); font-family: sans-serif; }
+
+  .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 10px; }
+  .tab-bar { display: flex; border-bottom: 2px solid var(--border); }
+  .tab { padding: 8px 18px; font-size: 13px; font-family: sans-serif; cursor: pointer; border: none; background: transparent; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -2px; }
+  .tab.active { color: var(--accent2); border-bottom-color: var(--accent2); font-weight: 500; }
+
+  .controls-bar { display: flex; gap: 10px; margin-bottom: 1rem; flex-wrap: wrap; align-items: center; background: var(--surface); border: 0.5px solid var(--border); border-radius: 8px; padding: 0.75rem 1rem; }
+  select, input[type="text"] { padding: 7px 10px; border: 1px solid var(--border); border-radius: 4px; font-size: 13px; font-family: sans-serif; background: var(--surface); color: var(--text); }
+
+  .btn { display: inline-block; padding: 7px 16px; border-radius: 4px; font-size: 13px; font-family: sans-serif; cursor: pointer; border: none; font-weight: 500; transition: opacity 0.15s; }
+  .btn:hover { opacity: 0.85; }
+  .btn-green { background: var(--green); color: white; }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+
+  .table-wrap { background: var(--surface); border: 0.5px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 1rem; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-family: sans-serif; }
+  thead { background: var(--accent2); color: white; }
+  thead th { padding: 10px 12px; text-align: left; font-weight: 500; font-size: 12px; white-space: nowrap; }
+  tbody tr { border-bottom: 0.5px solid var(--border); }
+  tbody tr:hover { background: #f8f7f3; }
+  tbody td { padding: 9px 12px; }
+  .rank-1 { background: #fffbe6 !important; }
+  .rank-2 { background: #f8f8f8 !important; }
+  .rank-3 { background: #fff5ee !important; }
+  .pct-bar { display: flex; align-items: center; gap: 8px; }
+  .pct-fill { height: 6px; border-radius: 3px; background: var(--accent2); min-width: 2px; }
+  .pct-val { font-size: 12px; color: var(--muted); min-width: 48px; }
+
+  .layout-split { display: grid; grid-template-columns: 230px 1fr; gap: 16px; }
+  .sidebar { background: var(--surface); border: 0.5px solid var(--border); border-radius: 8px; padding: 0.75rem; height: fit-content; position: sticky; top: 1rem; }
+  .sidebar-title { font-size: 11px; color: var(--muted); font-family: sans-serif; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; padding: 0 4px; }
+  .com-item { padding: 7px 10px; border-radius: 4px; font-size: 13px; font-family: sans-serif; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+  .com-item:hover { background: var(--bg); }
+  .com-item.active { background: var(--accent2); color: white; }
+  .com-item .cnt { font-size: 11px; opacity: 0.7; }
+  .col-list { padding-left: 10px; margin-top: 2px; }
+  .col-item { padding: 5px 8px; font-size: 12px; font-family: sans-serif; cursor: pointer; color: var(--muted); border-radius: 3px; }
+  .col-item:hover { background: var(--bg); color: var(--text); }
+  .col-item.active { color: var(--accent2); font-weight: 500; }
+
+  .errors-section { display: none; background: #fff8f0; border: 1px solid #f5c0a0; border-radius: 8px; padding: 1rem; margin-top: 1rem; }
+  .errors-section h3 { font-size: 13px; color: var(--amber); font-family: sans-serif; margin-bottom: 8px; }
+  .errors-list { font-size: 12px; color: var(--muted); font-family: monospace; line-height: 2; }
+
+  #file-input, #folder-input { display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">ONPE · ELECCIONES GENERALES 2026</div>
+    <h1>Procesador de Actas Electorales</h1>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="upload-grid" id="upload-area">
+    <div class="drop-zone" id="drop-folder" onclick="document.getElementById('folder-input').click()">
+      <div class="icon">📁</div>
+      <h2>Subir carpeta completa</h2>
+      <p>Selecciona tu carpeta principal.<br>Adentro deben estar las carpetas de cada comuna, y dentro de cada una las carpetas de los colegios con sus PDFs.</p>
+      <div class="hint">✓ Clasifica automáticamente por comuna y colegio</div>
+    </div>
+    <div class="drop-zone" id="drop-files" onclick="document.getElementById('file-input').click()">
+      <div class="icon">📄</div>
+      <h2>Subir PDFs sueltos</h2>
+      <p>Selecciona archivos individuales de cualquier carpeta. Puedes seleccionar cientos a la vez con Ctrl+A.</p>
+      <div class="hint">Se clasificarán como "Sin clasificar" si no tienen ruta de carpeta</div>
+    </div>
+  </div>
+  <input type="file" id="folder-input" webkitdirectory multiple>
+  <input type="file" id="file-input" multiple accept=".pdf">
+
+  <div class="structure-box" id="structure-box">
+    <h3>Estructura de carpetas detectada</h3>
+    <div class="tree" id="structure-tree"></div>
+  </div>
+
+  <div class="progress-section" id="progress-section">
+    <div class="progress-label" id="progress-label">Iniciando...</div>
+    <div class="progress-bar-wrap"><div class="progress-bar" id="progress-bar" style="width:0%"></div></div>
+    <div class="progress-sub" id="progress-sub"></div>
+  </div>
+
+  <div class="stats-grid" id="stats-grid" style="display:none">
+    <div class="stat-card"><div class="stat-label">Actas leídas</div><div class="stat-val" id="st-actas">0</div><div class="stat-sub" id="st-actas-sub"></div></div>
+    <div class="stat-card"><div class="stat-label">Comunas</div><div class="stat-val" id="st-comunas">0</div><div class="stat-sub" id="st-col-sub"></div></div>
+    <div class="stat-card"><div class="stat-label">Total emitidos</div><div class="stat-val" id="st-emit">0</div><div class="stat-sub">votos en todas las mesas</div></div>
+    <div class="stat-card"><div class="stat-label">Votos válidos</div><div class="stat-val" id="st-valid">0</div><div class="stat-sub">sin blancos ni nulos</div></div>
+    <div class="stat-card"><div class="stat-label">No procesados</div><div class="stat-val" id="st-err">0</div><div class="stat-sub">escaneados / ilegibles</div></div>
+  </div>
+
+  <div id="results-section" style="display:none">
+    <div class="toolbar">
+      <div class="tab-bar">
+        <button class="tab active" onclick="showTab('partidos',this)">Por partido</button>
+        <button class="tab" onclick="showTab('comunas',this)">Por comuna / colegio</button>
+        <button class="tab" onclick="showTab('mesas',this)">Detalle por mesa</button>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-green" onclick="exportExcel()">⬇ Exportar Excel</button>
+        <button class="btn btn-outline" onclick="resetAll()">Nueva carga</button>
+      </div>
+    </div>
+
+    <!-- TAB PARTIDOS -->
+    <div id="tab-partidos">
+      <div class="controls-bar">
+        <input type="text" id="fp-buscar" placeholder="🔍 Buscar partido..." style="width:220px">
+        <select id="fp-orden"><option value="votos">Ordenar por votos</option><option value="nombre">Ordenar A-Z</option></select>
+        <label style="font-size:13px;font-family:sans-serif;color:var(--muted);display:flex;align-items:center;gap:6px;">
+          <input type="checkbox" id="fp-sinvotos"> Ocultar partidos con 0 votos
+        </label>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th style="width:40px">#</th><th>Organización política</th><th style="width:90px">Votos</th><th style="width:240px">% votos válidos</th><th style="width:120px">% total emitidos</th></tr></thead>
+          <tbody id="tb-partidos"></tbody>
+        </table>
+      </div>
+      <div class="table-wrap">
+        <table><thead><tr><th colspan="3" style="background:#444">Resumen de votos</th></tr></thead><tbody id="tb-resumen"></tbody></table>
+      </div>
+    </div>
+
+    <!-- TAB COMUNAS -->
+    <div id="tab-comunas" style="display:none">
+      <div class="layout-split">
+        <div><div class="sidebar"><div class="sidebar-title">Navegación</div><div id="sb-comunas"></div></div></div>
+        <div>
+          <div id="com-title" style="font-family:sans-serif;font-size:13px;color:var(--muted);margin-bottom:10px;"></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>#</th><th>Organización política</th><th>Votos</th><th style="width:220px">% válidos</th><th>% emitidos</th></tr></thead>
+              <tbody id="tb-com-partidos"></tbody>
+            </table>
+          </div>
+          <div class="table-wrap"><table><tbody id="tb-com-resumen"></tbody></table></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB MESAS -->
+    <div id="tab-mesas" style="display:none">
+      <div class="controls-bar">
+        <select id="fm-com"><option value="">Todas las comunas</option></select>
+        <select id="fm-col"><option value="">Todos los colegios</option></select>
+        <input type="text" id="fm-num" placeholder="N° de mesa..." style="width:150px">
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Mesa N°</th><th>Comuna</th><th>Colegio</th><th>Emitidos</th><th>1° lugar</th><th>Votos</th><th>2° lugar</th><th>Votos</th><th>3° lugar</th><th>Votos</th><th>Blancos</th><th>Nulos</th></tr></thead>
+          <tbody id="tb-mesas"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="errors-section" id="errors-section">
+      <h3>⚠ Archivos no procesados (escaneados o formato no reconocido)</h3>
+      <div class="errors-list" id="errors-list"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const PARTIDOS = [
+  "ALIANZA ELECTORAL VENCEREMOS","PARTIDO PATRIÓTICO DEL PERÚ","PARTIDO CÍVICO OBRAS",
+  "PARTIDO DEMÓCRATA VERDE","PARTIDO DEL BUEN GOBIERNO","PARTIDO POLÍTICO PERÚ ACCIÓN",
+  "PARTIDO POLÍTICO PRIN","PROGRESEMOS","PARTIDO SICREO","PARTIDO PAÍS PARA TODOS",
+  "PARTIDO FRENTE DE LA ESPERANZA 2021","PARTIDO POLÍTICO NACIONAL PERÚ LIBRE",
+  "PRIMERO LA GENTE – COMUNIDAD, ECOLOGÍA, LIBERTAD Y PROGRESO","JUNTOS POR EL PERÚ",
+  "PODEMOS PERÚ","PARTIDO DEMOCRATICO FEDERAL","FE EN EL PERÚ",
+  "PARTIDO POLÍTICO INTEGRIDAD DEMOCRÁTICA","FUERZA POPULAR","ALIANZA PARA EL PROGRESO",
+  "PARTIDO POLÍTICO COOPERACIÓN POPULAR","AHORA NACIÓN - AN","LIBERTAD POPULAR",
+  "UN CAMINO DIFERENTE","AVANZA PAÍS - PARTIDO DE INTEGRACIÓN SOCIAL","PERÚ MODERNO",
+  "PARTIDO POLÍTICO PERÚ PRIMERO","SALVEMOS AL PERÚ","PARTIDO DEMOCRÁTICO SOMOS PERÚ",
+  "PARTIDO APRISTA PERUANO","RENOVACIÓN POPULAR","PARTIDO DEMÓCRATA UNIDO PERÚ",
+  "FUERZA Y LIBERTAD","PARTIDO DE LOS TRABAJADORES Y EMPRENDEDORES PTE - PERÚ",
+  "UNIDAD NACIONAL","PARTIDO MORADO"
+];
+
+let allMesas = [], errorFiles = [], selCom = null, selCol = null;
+
+// Drag and drop
+['drop-folder','drop-files'].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('drag-over'); });
+  el.addEventListener('dragleave', () => el.classList.remove('drag-over'));
+  el.addEventListener('drop', e => {
+    e.preventDefault(); el.classList.remove('drag-over');
+    const files = Array.from(e.dataTransfer.files).filter(f => f.name.toLowerCase().endsWith('.pdf'));
+    if (files.length) startProcess(files);
+  });
+});
+document.getElementById('folder-input').addEventListener('change', e => {
+  const files = Array.from(e.target.files).filter(f => f.name.toLowerCase().endsWith('.pdf'));
+  if (files.length) startProcess(files);
+});
+document.getElementById('file-input').addEventListener('change', e => {
+  const files = Array.from(e.target.files).filter(f => f.name.toLowerCase().endsWith('.pdf'));
+  if (files.length) startProcess(files);
+});
+
+function inferPath(file) {
+  const path = file.webkitRelativePath || file.name;
+  const parts = path.split('/');
+  // parts[0]=raiz, parts[1]=comuna, parts[2]=colegio, parts[last]=archivo
+  if (parts.length >= 4) return { comuna: parts[1], colegio: parts[2] };
+  if (parts.length === 3) return { comuna: parts[0], colegio: parts[1] };
+  if (parts.length === 2) return { comuna: 'Sin clasificar', colegio: parts[0] };
+  return { comuna: 'Sin clasificar', colegio: 'Sin clasificar' };
+}
+
+function previewStructure(files) {
+  const tree = {};
+  files.forEach(f => {
+    const { comuna, colegio } = inferPath(f);
+    if (!tree[comuna]) tree[comuna] = {};
+    tree[comuna][colegio] = (tree[comuna][colegio] || 0) + 1;
+  });
+  let html = '';
+  Object.keys(tree).sort().forEach(com => {
+    const colegios = Object.keys(tree[com]).sort();
+    const total = colegios.reduce((s,c) => s + tree[com][c], 0);
+    html += `<div><span class="t-com">📁 ${com}</span> <span style="color:var(--muted);font-size:11px;">(${total} actas)</span></div>`;
+    colegios.forEach(col => {
+      html += `<div style="padding-left:20px"><span class="t-col">📂 ${col}</span> <span style="color:var(--muted);font-size:11px;">${tree[com][col]} PDF</span></div>`;
+    });
+  });
+  document.getElementById('structure-tree').innerHTML = html;
+  document.getElementById('structure-box').style.display = 'block';
+}
+
+async function startProcess(files) {
+  allMesas = []; errorFiles = []; selCom = null; selCol = null;
+  previewStructure(files);
+  document.getElementById('upload-area').style.display = 'none';
+  document.getElementById('progress-section').style.display = 'block';
+  document.getElementById('results-section').style.display = 'none';
+  document.getElementById('stats-grid').style.display = 'none';
+  document.getElementById('errors-section').style.display = 'none';
+
+  const bar = document.getElementById('progress-bar');
+  const lbl = document.getElementById('progress-label');
+  const sub = document.getElementById('progress-sub');
+
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    const { comuna, colegio } = inferPath(f);
+    const pct = Math.round((i+1)/files.length*100);
+    bar.style.width = pct + '%';
+    lbl.textContent = `Procesando ${i+1} de ${files.length} archivos... ${pct}%`;
+    sub.textContent = `${f.name}  ·  ${comuna} › ${colegio}`;
+
+    try {
+      const text = await extractText(f);
+      const mesa = parseMesa(text, f, comuna, colegio);
+      if (mesa) allMesas.push(mesa);
+      else errorFiles.push(`${comuna} › ${colegio} › ${f.name}`);
+    } catch(e) {
+      errorFiles.push(`${comuna} › ${colegio} › ${f.name} (escaneado)`);
+    }
+  }
+
+  lbl.textContent = `✓ Listo: ${allMesas.length} actas procesadas de ${files.length} archivos`;
+  sub.textContent = errorFiles.length ? `${errorFiles.length} no procesados (ver abajo)` : 'Todos los archivos fueron leídos correctamente';
+  renderAll();
+}
+
+async function extractText(file) {
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  let text = '';
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const page = await pdf.getPage(p);
+    const c = await page.getTextContent();
+    text += c.items.map(i => i.str).join(' ') + '\n';
+  }
+  if (text.trim().length < 50) throw new Error('scanned');
+  return text;
+}
+
+function num(text, pattern) {
+  const m = text.match(pattern);
+  return m ? parseInt(m[1]) : 0;
+}
+
+function parseMesa(text, file, comuna, colegio) {
+  const u = text.toUpperCase();
+  const mesa = (u.match(/MESA DE SUFRAGIO\s*N[.\s°º]*(\d{4,7})/) || [])[1] || file.name.replace(/\.pdf$/i,'');
+  const emitidos = num(u, /TOTAL DE VOTOS EMITIDOS[^0-9]*(\d+)/);
+  const blancos  = num(u, /VOTOS EN BLANCO[^0-9]*(\d+)/);
+  const nulos    = num(u, /VOTOS NULOS[^0-9]*(\d+)/);
+  const impug    = num(u, /VOTOS IMPUGNADOS[^0-9]*(\d+)/);
+  const electores= num(u, /TOTAL DE ELECTORES H[ÁA]BILES[^0-9]*(\d+)/);
+  const votaron  = num(u, /TOTAL DE CIUDADANOS QUE VOTARON[^0-9]*(\d+)/) || emitidos;
+  if (!emitidos && !votaron) return null;
+
+  const votos = {};
+  PARTIDOS.forEach(p => {
+    const idx = u.indexOf(p.toUpperCase());
+    if (idx === -1) { votos[p] = 0; return; }
+    const after = u.substring(idx + p.length, idx + p.length + 80);
+    const m = after.match(/\s+(\d+)/);
+    votos[p] = m ? parseInt(m[1]) : 0;
+  });
+
+  return { mesa, comuna, colegio, emitidos, blancos, nulos, impug, electores, votaron, votos };
+}
+
+function agg(mesas) {
+  const t = {}; PARTIDOS.forEach(p => t[p] = 0);
+  let emit=0, blanc=0, nul=0, imp=0;
+  mesas.forEach(m => {
+    emit += m.emitidos; blanc += m.blancos; nul += m.nulos; imp += m.impug;
+    PARTIDOS.forEach(p => t[p] += (m.votos[p]||0));
+  });
+  return { t, emit, blanc, nul, imp, valid: emit-blanc-nul-imp };
+}
+
+function drawPartidos(mesas, tbId, resId) {
+  const { t, emit, blanc, nul, valid } = agg(mesas);
+  const hide0 = document.getElementById('fp-sinvotos') && document.getElementById('fp-sinvotos').checked;
+  const buscar = (document.getElementById('fp-buscar') || {value:''}).value.toLowerCase();
+  const orden = (document.getElementById('fp-orden') || {value:'votos'}).value;
+
+  let entries = Object.entries(t);
+  if (hide0) entries = entries.filter(([,v]) => v > 0);
+  if (buscar) entries = entries.filter(([p]) => p.toLowerCase().includes(buscar));
+  entries.sort(orden === 'votos' ? (a,b) => b[1]-a[1] : (a,b) => a[0].localeCompare(b[0]));
+
+  const maxV = entries[0] ? entries[0][1] : 1;
+  const tb = document.getElementById(tbId);
+  if (tb) tb.innerHTML = entries.map(([p, v], i) => {
+    const pv = valid > 0 ? (v/valid*100) : 0;
+    const pe = emit > 0 ? (v/emit*100) : 0;
+    const bw = maxV > 0 ? Math.round(v/maxV*160) : 0;
+    const cls = i===0?'rank-1':i===1?'rank-2':i===2?'rank-3':'';
+    return `<tr class="${cls}">
+      <td style="color:var(--muted);font-size:12px">${i+1}</td>
+      <td>${p}</td>
+      <td style="font-weight:500">${v.toLocaleString()}</td>
+      <td><div class="pct-bar"><div class="pct-fill" style="width:${bw}px"></div><span class="pct-val">${pv.toFixed(2)}%</span></div></td>
+      <td style="color:var(--muted)">${pe.toFixed(2)}%</td>
+    </tr>`;
+  }).join('');
+
+  const res = document.getElementById(resId);
+  if (res) res.innerHTML = `
+    <tr><td style="color:var(--muted)">Votos en blanco</td><td><strong>${blanc.toLocaleString()}</strong></td><td style="color:var(--muted)">${emit?(blanc/emit*100).toFixed(2)+'%':'-'}</td></tr>
+    <tr><td style="color:var(--muted)">Votos nulos</td><td><strong>${nul.toLocaleString()}</strong></td><td style="color:var(--muted)">${emit?(nul/emit*100).toFixed(2)+'%':'-'}</td></tr>
+    <tr style="border-top:2px solid var(--border)"><td><strong>Total emitidos</strong></td><td><strong>${emit.toLocaleString()}</strong></td><td><strong>100%</strong></td></tr>
+    <tr><td style="color:var(--muted)">Votos válidos</td><td>${valid.toLocaleString()}</td><td></td></tr>`;
+}
+
+function drawSidebar() {
+  const comunas = [...new Set(allMesas.map(m=>m.comuna))].sort();
+  let html = `<div class="com-item ${!selCom?'active':''}" onclick="pickCom(null)"><span>Todas las comunas</span><span class="cnt">${allMesas.length}</span></div>`;
+  comunas.forEach(com => {
+    const mc = allMesas.filter(m=>m.comuna===com);
+    const act = selCom===com;
+    const cols = [...new Set(mc.map(m=>m.colegio))].sort();
+    const colHtml = act ? `<div class="col-list">`+cols.map(col=>
+      `<div class="col-item ${selCol===col?'active':''}" onclick="pickCol('${col.replace(/'/g,"\\'")}',event)">📂 ${col}</div>`
+    ).join('')+`</div>` : '';
+    html += `<div><div class="com-item ${act?'active':''}" onclick="pickCom('${com.replace(/'/g,"\\'")}')"><span>📁 ${com}</span><span class="cnt">${mc.length}</span></div>${colHtml}</div>`;
+  });
+  document.getElementById('sb-comunas').innerHTML = html;
+}
+
+function pickCom(com) { selCom = com; selCol = null; drawComTab(); }
+function pickCol(col, e) { if(e) e.stopPropagation(); selCol = selCol===col?null:col; drawComTab(); }
+
+function drawComTab() {
+  drawSidebar();
+  const mesas = allMesas.filter(m => (!selCom||m.comuna===selCom)&&(!selCol||m.colegio===selCol));
+  const title = selCol ? `${selCom} › ${selCol}` : selCom ? `${selCom} — todas las mesas` : 'Todas las comunas';
+  document.getElementById('com-title').textContent = `📊 ${title} · ${mesas.length} mesas`;
+  drawPartidos(mesas, 'tb-com-partidos', 'tb-com-resumen');
+}
+
+function drawMesas() {
+  const comF = document.getElementById('fm-com').value;
+  const colF = document.getElementById('fm-col').value;
+  const numF = document.getElementById('fm-num').value.toLowerCase();
+
+  const comunas = [...new Set(allMesas.map(m=>m.comuna))].sort();
+  const colegios = [...new Set(allMesas.filter(m=>!comF||m.comuna===comF).map(m=>m.colegio))].sort();
+  document.getElementById('fm-com').innerHTML = '<option value="">Todas las comunas</option>'+comunas.map(c=>`<option value="${c}" ${c===comF?'selected':''}>${c}</option>`).join('');
+  document.getElementById('fm-col').innerHTML = '<option value="">Todos los colegios</option>'+colegios.map(c=>`<option value="${c}" ${c===colF?'selected':''}>${c}</option>`).join('');
+
+  const filtered = allMesas.filter(m =>
+    (!comF||m.comuna===comF) && (!colF||m.colegio===colF) && (!numF||m.mesa.includes(numF))
+  );
+
+  document.getElementById('tb-mesas').innerHTML = filtered.map(m => {
+    const top = Object.entries(m.votos).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    while(top.length<3) top.push(['—','—']);
+    return `<tr>
+      <td style="font-family:monospace;font-size:12px">${m.mesa}</td>
+      <td style="font-size:12px">${m.comuna}</td>
+      <td style="font-size:11px;color:var(--muted)">${m.colegio}</td>
+      <td style="font-weight:500">${m.emitidos.toLocaleString()}</td>
+      ${top.map(([p,v])=>`<td style="font-size:12px">${p==='—'?'—':p.length>22?p.substring(0,22)+'…':p}</td><td style="font-weight:500;color:var(--accent2)">${v}</td>`).join('')}
+      <td>${m.blancos}</td><td>${m.nulos}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderAll() {
+  const { emit, valid } = agg(allMesas);
+  const coms = new Set(allMesas.map(m=>m.comuna)).size;
+  const cols = new Set(allMesas.map(m=>m.colegio)).size;
+
+  document.getElementById('stats-grid').style.display = 'grid';
+  document.getElementById('st-actas').textContent = allMesas.length.toLocaleString();
+  document.getElementById('st-actas-sub').textContent = `de ${allMesas.length+errorFiles.length} archivos`;
+  document.getElementById('st-comunas').textContent = coms;
+  document.getElementById('st-col-sub').textContent = `${cols} colegios`;
+  document.getElementById('st-emit').textContent = emit.toLocaleString();
+  document.getElementById('st-valid').textContent = valid.toLocaleString();
+  document.getElementById('st-err').textContent = errorFiles.length;
+
+  drawPartidos(allMesas, 'tb-partidos', 'tb-resumen');
+  drawSidebar();
+  drawMesas();
+  document.getElementById('results-section').style.display = 'block';
+
+  if (errorFiles.length) {
+    document.getElementById('errors-section').style.display = 'block';
+    document.getElementById('errors-list').innerHTML = errorFiles.join('<br>');
+  }
+}
+
+// Filter listeners
+document.getElementById('fp-buscar').addEventListener('input', () => drawPartidos(allMesas,'tb-partidos','tb-resumen'));
+document.getElementById('fp-orden').addEventListener('change', () => drawPartidos(allMesas,'tb-partidos','tb-resumen'));
+document.getElementById('fp-sinvotos').addEventListener('change', () => drawPartidos(allMesas,'tb-partidos','tb-resumen'));
+document.getElementById('fm-com').addEventListener('change', drawMesas);
+document.getElementById('fm-col').addEventListener('change', drawMesas);
+document.getElementById('fm-num').addEventListener('input', drawMesas);
+
+function showTab(tab, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  if(el) el.classList.add('active');
+  document.getElementById('tab-partidos').style.display = tab==='partidos'?'block':'none';
+  document.getElementById('tab-comunas').style.display = tab==='comunas'?'block':'none';
+  document.getElementById('tab-mesas').style.display = tab==='mesas'?'block':'none';
+  if(tab==='comunas') drawComTab();
+  if(tab==='mesas') drawMesas();
+}
+
+function resetAll() {
+  allMesas = []; errorFiles = []; selCom = null; selCol = null;
+  document.getElementById('upload-area').style.display = 'grid';
+  document.getElementById('structure-box').style.display = 'none';
+  document.getElementById('progress-section').style.display = 'none';
+  document.getElementById('results-section').style.display = 'none';
+  document.getElementById('stats-grid').style.display = 'none';
+  document.getElementById('errors-section').style.display = 'none';
+  document.getElementById('folder-input').value = '';
+  document.getElementById('file-input').value = '';
+}
+
+function exportExcel() {
+  const wb = XLSX.utils.book_new();
+  const { t, emit, blanc, nul, valid } = agg(allMesas);
+
+  // Hoja resumen general
+  const r1 = [['ELECCIONES GENERALES 2026 - RESULTADOS CONSOLIDADOS'],['Generado:',new Date().toLocaleString()],
+    ['Actas procesadas:',allMesas.length],['Comunas:',[...new Set(allMesas.map(m=>m.comuna))].length],['Colegios:',[...new Set(allMesas.map(m=>m.colegio))].length],
+    [],['#','Organización Política','Votos','% Votos Válidos','% Total Emitidos']];
+  Object.entries(t).sort((a,b)=>b[1]-a[1]).forEach(([p,v],i) =>
+    r1.push([i+1,p,v, valid>0?parseFloat((v/valid*100).toFixed(2)):0, emit>0?parseFloat((v/emit*100).toFixed(2)):0])
+  );
+  r1.push([],['Votos en blanco',blanc,'',emit?parseFloat((blanc/emit*100).toFixed(2)):0],
+    ['Votos nulos',nul,'',emit?parseFloat((nul/emit*100).toFixed(2)):0],
+    ['Total emitidos',emit],['Votos válidos',valid]);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(r1), 'Resumen General');
+
+  // Hoja por cada comuna
+  const comunas = [...new Set(allMesas.map(m=>m.comuna))].sort();
+  comunas.forEach(com => {
+    const mc = allMesas.filter(m=>m.comuna===com);
+    const { t:tc, emit:ec, blanc:bc, nul:nc, valid:vc } = agg(mc);
+    const cols = [...new Set(mc.map(m=>m.colegio))].sort();
+    const rows = [[`COMUNA: ${com}`],['Mesas:',mc.length,'Colegios:',cols.length],[],
+      ['Organización Política','Votos','% Válidos','% Emitidos']];
+    Object.entries(tc).sort((a,b)=>b[1]-a[1]).forEach(([p,v]) =>
+      rows.push([p,v, vc>0?parseFloat((v/vc*100).toFixed(2)):0, ec>0?parseFloat((v/ec*100).toFixed(2)):0])
+    );
+    rows.push([],['Blancos',bc],['Nulos',nc],['Total emitidos',ec],['Válidos',vc]);
+    rows.push([],['=== DETALLE POR COLEGIO ===']);
+    cols.forEach(col => {
+      const mcol = mc.filter(m=>m.colegio===col);
+      const { t:tcol, emit:ecol, valid:vcol } = agg(mcol);
+      rows.push([],[`Colegio: ${col}`,`${mcol.length} mesas`],['Organización Política','Votos','% Válidos']);
+      Object.entries(tcol).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).forEach(([p,v]) =>
+        rows.push([p,v, vcol>0?parseFloat((v/vcol*100).toFixed(2)):0])
+      );
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), com.substring(0,28));
+  });
+
+  // Hoja detalle por mesa
+  const hdr = ['Mesa N°','Comuna','Colegio','Electores Hábiles','Total Votaron','Emitidos','Blancos','Nulos','Válidos',...PARTIDOS];
+  const rmesas = [hdr];
+  allMesas.forEach(m => {
+    const v = m.emitidos - m.blancos - m.nulos - m.impug;
+    rmesas.push([m.mesa,m.comuna,m.colegio,m.electores,m.votaron,m.emitidos,m.blancos,m.nulos,v,...PARTIDOS.map(p=>m.votos[p]||0)]);
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rmesas), 'Detalle por Mesa');
+
+  XLSX.writeFile(wb, `resultados_electorales_${new Date().toISOString().slice(0,10)}.xlsx`);
+}
+</script>
+</body>
+</html>
